@@ -58,10 +58,18 @@ eval {
         if ($in->{session_title}) { $state->{title} = short($in->{session_title}, 60) }
         elsif (!$state->{title}) { $state->{title} = short($in->{prompt}, 60) }
         $message = short($in->{prompt}, 160);
+        $state->{prompt} = $message;
     } elsif ($event eq 'PostToolUse') {
-        # Only matters right after a permission prompt: you approved it, so it's working again.
-        exit 0 unless ($state->{status} // '') eq 'needs_you';
-        $status = 'working';
+        my $was = $state->{status} // '';
+        if ($was eq 'needs_you') {
+            $status = 'working';   # you approved the prompt, so it's working again
+        } elsif (($was eq 'working' || $was eq '') && time() - ($state->{sent} // 0) >= 180) {
+            # Heartbeat (at most every 3 min) so the phone can tell a busy chat from one that stopped silently.
+            $status = 'working';
+            $message = $state->{prompt};
+        } else {
+            exit 0;
+        }
     } elsif ($event eq 'Notification') {
         $status = 'needs_you';
         $message = short($in->{message}, 200);
@@ -108,6 +116,7 @@ eval {
     if ($status eq 'ended') { unlink $state_file }
     else {
         $state->{status} = $status;
+        $state->{sent} = time();
         if (open(my $fh, '>:raw', $state_file)) { print $fh $json->encode($state); close $fh }
     }
 

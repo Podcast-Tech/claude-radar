@@ -156,6 +156,6 @@ Deno.serve(async (req) => {
   }
 
   await admin.from("radar_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", tok.id);
-  if (Math.random() < 0.02) await admin.rpc("radar_cleanup");
+  if (Math.random() < 0.1) await admin.rpc("radar_cleanup"); // also closes chats stuck on "working"
   return json({ ok: true });
 });

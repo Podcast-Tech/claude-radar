@@ -424,13 +424,17 @@ html, body { margin: 0; height: 100%; background: #070a12; color: #eef2fa; font-
   };
   const where = s => s.machine || (s.source === 'cloud' ? 'Cloud' : '');
   const unseen = s => !s.seen_at;
+  // A "working" chat with no news for 30+ min probably stopped without telling us (interrupted, archived…).
+  // Live chats send a heartbeat every few minutes, so these show as Quiet and GoGo stops counting them.
+  const quiet = s => s.status === 'working' && Date.now() - Date.parse(s.updated_at) > 30 * 60000;
+  const busy = s => s.status === 'working' && !quiet(s);
 
   function moodOf(list, rec) {
     if (rec) return 'recording';
     if (list.some(s => unseen(s) && s.status === 'needs_you')) return 'needs';
     if (list.some(s => unseen(s) && s.status === 'failed')) return 'failed';
     if (list.some(s => unseen(s) && s.status === 'finished')) return 'finished';
-    if (list.some(s => s.status === 'working')) return 'working';
+    if (list.some(busy)) return 'working';
     return 'sleep';
   }
 
@@ -452,7 +456,7 @@ html, body { margin: 0; height: 100%; background: #070a12; color: #eef2fa; font-
     if (mood === 'needs') html = bubble(newest('needs_you'), 'Needs you');
     else if (mood === 'failed') html = bubble(newest('failed'), 'Failed');
     else if (mood === 'finished') html = bubble(newest('finished'), 'Finished');
-    else if (mood === 'working') html = minis(list.filter(s => s.status === 'working'), () => '');
+    else if (mood === 'working') html = minis(list.filter(busy), () => '');
     else if (mood === 'recording') html = alerts.length
       ? `<div class="quiet">Recording<small>${alerts.length} alert${alerts.length > 1 ? 's' : ''} waiting · shown when you stop</small></div>` + minis(alerts, s => s.status === 'needs_you' ? 'need' : s.status === 'failed' ? 'fail' : 'done')
       : `<div class="quiet">Recording<small>GoGo stays quiet until you stop.</small></div>`;
@@ -466,7 +470,7 @@ html, body { margin: 0; height: 100%; background: #070a12; color: #eef2fa; font-
 
   function renderOrbit() {
     const g = gogo.querySelector('.orbit');
-    const n = Math.min(state.sessions.filter(s => s.status === 'working').length, 6);
+    const n = Math.min(state.sessions.filter(busy).length, 6);
     let dots = '<circle cx="120" cy="138" r="112" fill="none" stroke="#5aa8ff" stroke-opacity=".18" stroke-dasharray="3 9"/>';
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 - Math.PI / 2; dots += `<circle cx="${(120 + 112 * Math.cos(a)).toFixed(1)}" cy="${(138 + 112 * Math.sin(a)).toFixed(1)}" r="7" fill="#5aa8ff"/>`; }
     g.innerHTML = dots;
@@ -478,15 +482,15 @@ html, body { margin: 0; height: 100%; background: #070a12; color: #eef2fa; font-
     $('sheetCount').textContent = list.length ? `${list.length} · tap: read · double-tap: open · hold: remove` : '';
     $('allRead').hidden = !list.some(s => unseen(s) && s.status !== 'working');
     $('list').innerHTML = list.length ? list.map(s => `<div class="row ${unseen(s) && s.status !== 'working' ? 'unseen' : ''}" data-id="${esc(s.session_id)}">
-      <i style="background:${unseen(s) || s.status === 'working' ? dot[s.status] : '#8e9ab3'}"></i><b>${esc(title(s))}</b>
-      <div class="sub">${esc([{ working: 'Working', needs_you: 'Needs you', finished: unseen(s) ? 'Finished' : 'Done', failed: 'Failed' }[s.status], where(s), ago(s.updated_at)].filter(Boolean).join(' · '))}</div>
+      <i style="background:${busy(s) || (unseen(s) && s.status !== 'working') ? dot[s.status] : '#8e9ab3'}"></i><b>${esc(title(s))}</b>
+      <div class="sub">${esc([{ working: quiet(s) ? 'Quiet (probably stopped)' : 'Working', needs_you: 'Needs you', finished: unseen(s) ? 'Finished' : 'Done', failed: 'Failed' }[s.status], where(s), ago(s.updated_at)].filter(Boolean).join(' · '))}</div>
       ${s.message ? `<div class="msg">${esc(s.message)}</div>` : ''}</div>`).join('') : '<div class="empty">No chats yet.</div>';
   }
 
   function renderTally() {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const t = state.sessions.filter(s => Date.parse(s.updated_at) >= today.getTime());
-    const f = t.filter(s => s.status === 'finished').length, n = t.filter(s => s.status === 'needs_you').length, w = state.sessions.filter(s => s.status === 'working').length;
+    const f = t.filter(s => s.status === 'finished').length, n = t.filter(s => s.status === 'needs_you').length, w = state.sessions.filter(busy).length;
     const bits = [f && `${f} finished`, n && `${n} need you`, w && `${w} working`].filter(Boolean);
     $('tally').textContent = bits.length ? ['Today', ...bits].join(' · ') : '';
   }
@@ -624,7 +628,7 @@ html, body { margin: 0; height: 100%; background: #070a12; color: #eef2fa; font-
   const name = s => esc(title(s));
   function counts() {
     const L = state.sessions, u = st => L.filter(s => unseen(s) && s.status === st);
-    return { need: u('needs_you'), done: u('finished'), fail: u('failed'), work: L.filter(s => s.status === 'working') };
+    return { need: u('needs_you'), done: u('finished'), fail: u('failed'), work: L.filter(busy) };
   }
   function statusLine() {
     const c = counts(), bits = [];

@@ -21,11 +21,13 @@ try {
     $stateDir = Join-Path $dir "state"
     New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
     $stateFile = Join-Path $stateDir (($sid -replace '[^\w\-]', '_') + ".json")
-    $state = @{ status = ""; title = "" }
+    $state = @{ status = ""; title = ""; prompt = ""; sent = 0 }
     if (Test-Path $stateFile) {
         $s = Get-Content $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json
         $state.status = [string]$s.status; $state.title = [string]$s.title
+        $state.prompt = [string]$s.prompt; if ($s.sent) { $state.sent = [long]$s.sent }
     }
+    $nowSec = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 
     function Short([string]$t, [int]$n) {
         if (-not $t) { return $null }
@@ -41,11 +43,16 @@ try {
             if ($in.session_title) { $state.title = Short ([string]$in.session_title) 60 }
             elseif (-not $state.title) { $state.title = Short ([string]$in.prompt) 60 }
             $message = Short ([string]$in.prompt) 160
+            $state.prompt = $message
         }
         "PostToolUse" {
-            # Only matters right after a permission prompt: you approved it, so it's working again.
-            if ($state.status -ne "needs_you") { exit 0 }
-            $status = "working"
+            if ($state.status -eq "needs_you") {
+                $status = "working"   # you approved the prompt, so it's working again
+            } elseif (($state.status -eq "working" -or -not $state.status) -and ($nowSec - $state.sent) -ge 180) {
+                # Heartbeat (at most every 3 min) so the phone can tell a busy chat from one that stopped silently.
+                $status = "working"
+                $message = $(if ($state.prompt) { $state.prompt } else { $null })
+            } else { exit 0 }
         }
         "Notification" {
             $status = "needs_you"
@@ -79,6 +86,7 @@ try {
     if ($status -eq "ended") { Remove-Item $stateFile -ErrorAction SilentlyContinue }
     else {
         $state.status = $status
+        $state.sent = $nowSec
         [IO.File]::WriteAllText($stateFile, ($state | ConvertTo-Json -Compress), [Text.Encoding]::UTF8)
     }
 

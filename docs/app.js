@@ -1,7 +1,7 @@
 // GoGo for iPhone: a home-screen web app. Same GoGo as the Android app (gogo/index.html, in a frame),
 // with an iPhone bridge, Web Push alerts and the phone's own voice.
 (() => {
-  const VERSION = 'iPhone 1.0.1';
+  const VERSION = 'iPhone 1.0.2';
   const SUPABASE_URL = 'https://dkfiyqacjdsvvbrcsabw.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_QYuYaLDjC6862ClbKyhO7w_gDTdHEct'; // publishable: data is protected by login + row-level security
   const VAPID_PUBLIC = 'BMlyNmeNHHIGRYfAEdqMePZaaCbOgfcqYfrFnI5v992MgGG__jNsEoklBHLiyjri40vJeFfFkxJ7dqMvAr01Tkg';

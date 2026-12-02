@@ -96,7 +96,7 @@ class RadarService : Service() {
         if (!up) return "Reconnecting…"
         val need = list.count { it.unseen && it.status == "needs_you" }
         val done = list.count { it.unseen && it.status == "finished" }
-        val working = list.count { it.status == "working" }
+        val working = list.count { it.busy }
         val parts = buildList {
             if (need > 0) add("$need need you")
             if (done > 0) add("$done finished")

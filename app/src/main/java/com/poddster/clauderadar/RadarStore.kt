@@ -23,6 +23,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Instant
+import java.time.OffsetDateTime
 
 @Serializable
 data class RadarSession(
@@ -41,6 +42,11 @@ data class RadarSession(
     val unseen get() = seenAt == null
     val alerting get() = unseen && (status == "needs_you" || status == "finished" || status == "failed")
     val displayTitle get() = title?.takeIf { it.isNotBlank() } ?: project ?: "Claude chat"
+    /** "Working" with no news for 30+ min: it probably stopped without telling us (live chats send heartbeats). */
+    val quiet get() = status == "working" && runCatching {
+        System.currentTimeMillis() - OffsetDateTime.parse(updatedAt).toInstant().toEpochMilli() > 30 * 60_000
+    }.getOrDefault(false)
+    val busy get() = status == "working" && !quiet
 }
 
 /** Overall state that drives the screen colour. */
@@ -50,7 +56,7 @@ fun overallOf(list: List<RadarSession>): Overall = when {
     list.any { it.unseen && it.status == "needs_you" } -> Overall.NEEDS_YOU
     list.any { it.unseen && it.status == "failed" } -> Overall.FAILED
     list.any { it.unseen && it.status == "finished" } -> Overall.FINISHED
-    list.any { it.status == "working" } -> Overall.WORKING
+    list.any { it.busy } -> Overall.WORKING
     else -> Overall.IDLE
 }
 
