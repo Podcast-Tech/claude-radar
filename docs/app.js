@@ -1,7 +1,7 @@
 // GoGo for iPhone: a home-screen web app. Same GoGo as the Android app (gogo/index.html, in a frame),
 // with an iPhone bridge, Web Push alerts and the phone's own voice.
 (() => {
-  const VERSION = 'iPhone 1.0.2';
+  const VERSION = 'iPhone 1.0.3';
   const SUPABASE_URL = 'https://dkfiyqacjdsvvbrcsabw.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_QYuYaLDjC6862ClbKyhO7w_gDTdHEct'; // publishable: data is protected by login + row-level security
   const VAPID_PUBLIC = 'BMlyNmeNHHIGRYfAEdqMePZaaCbOgfcqYfrFnI5v992MgGG__jNsEoklBHLiyjri40vJeFfFkxJ7dqMvAr01Tkg';
@@ -298,6 +298,14 @@
   });
   $('mAll').addEventListener('click', () => { markAllSeen(); openMenu(false); });
   $('mClear').addEventListener('click', () => { clearDone(); openMenu(false); });
+  $('mPass').addEventListener('click', async () => {
+    openMenu(false);
+    const p1 = prompt('New password (at least 8 characters):'); if (!p1) return;
+    if (p1.length < 8) { toast('Too short: use at least 8 characters.'); return; }
+    if (prompt('Type it again:') !== p1) { toast("They didn't match. Nothing changed."); return; }
+    const { error } = await sb.auth.updateUser({ password: p1 });
+    toast(error ? 'Could not change it: ' + esc(error.message) : 'Password changed ✓ Use it next time you sign in.', 5000);
+  });
   $('mOut').addEventListener('click', async () => {
     openMenu(false);
     try { const sub = reg && await reg.pushManager.getSubscription(); if (sub) { await sb.from('radar_push').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); } } catch (_) {}
